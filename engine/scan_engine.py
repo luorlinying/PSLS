@@ -1475,14 +1475,15 @@ class ScanEngine:
             _base_workers = min(max(_cpu * 4, 8), 32)
         self.max_workers = max_workers or load_governor.effective_workers(_base_workers, min_floor=1)
         self.heuristic_rules = self.signature_db.get_heuristic_rules()
-        # 预编译 content 规则的 bytes 正则（去掉 (?i)，后续用 content.lower() 匹配）
+        # 预编译 content 规则的 bytes 正则（去掉内联 (?i)，改用 re.IGNORECASE 保留
+        # 大小写不敏感：pattern 大小写混写，而匹配的是 lower() 之后的内容）
         # 初始化时一次性完成，避免多线程 scan_file 里懒编译的数据竞争
         for _rule in self.heuristic_rules:
             if _rule.get('rule_type') == 'content' and _rule.get('_cre') is None:
                 _p = _rule['pattern']
                 _p_no_i = _p.replace(b'(?i)', b'') if isinstance(_p, bytes) else _p.replace('(?i)', '')
                 try:
-                    _rule['_cre'] = re.compile(_p_no_i)
+                    _rule['_cre'] = re.compile(_p_no_i, re.IGNORECASE)
                 except re.error:
                     pass
         self.scan_archives = scan_archives
@@ -2770,7 +2771,7 @@ class ScanEngine:
                             else:
                                 p_no_i = p.replace('(?i)', '')
                             try:
-                                cre = re.compile(p_no_i)
+                                cre = re.compile(p_no_i, re.IGNORECASE)
                                 rule['_cre'] = cre
                             except re.error:
                                 continue
